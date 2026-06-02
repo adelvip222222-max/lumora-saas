@@ -9,7 +9,7 @@ import { Loader2, CheckCircle, XCircle } from "lucide-react";
 
 export default function VerifyPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const email = searchParams.get("email") || "";
   
   const [code, setCode] = useState("");

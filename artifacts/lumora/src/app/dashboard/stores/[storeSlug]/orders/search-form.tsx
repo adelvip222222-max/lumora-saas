@@ -8,7 +8,7 @@ import { useState } from "react";
 
 export function SearchForm({ storeSlug }: { storeSlug: string }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   
   const [search, setSearch] = useState(searchParams.get("search") || "");
   const [status, setStatus] = useState(searchParams.get("status") || "");

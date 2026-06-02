@@ -19,7 +19,7 @@ type Step = "email" | "reset";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const initialEmail = searchParams.get("email") ?? "";
 
   const [step, setStep] = useState<Step>(initialEmail ? "reset" : "email");

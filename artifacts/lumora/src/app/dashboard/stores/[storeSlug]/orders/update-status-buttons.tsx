@@ -11,6 +11,7 @@ interface UpdateStatusButtonsProps {
   storeSlug: string;
   orderId: string;
   statuses: string[];
+  onUpdated?: () => void;
 }
 
 // ✅ ألوان الأزرار حسب الحالة
@@ -31,7 +32,7 @@ const statusLabels: Record<string, string> = {
   cancelled: "إلغاء",
 };
 
-export function UpdateStatusButtons({ storeSlug, orderId, statuses }: UpdateStatusButtonsProps) {
+export function UpdateStatusButtons({ storeSlug, orderId, statuses, onUpdated }: UpdateStatusButtonsProps) {
   const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const router = useRouter();
@@ -49,12 +50,12 @@ export function UpdateStatusButtons({ storeSlug, orderId, statuses }: UpdateStat
       console.log("📥 Server response:", result);
 
       if (result.success) {
-        // ✅ نجاح التحديث
         toast.success(result.message, {
           duration: 3000,
           position: "bottom-right",
         });
-        router.refresh();
+        if (onUpdated) onUpdated();
+        else router.refresh();
       } else {
         // ✅ عرض رسالة الخطأ الفعلية من السيرفر
         const errorMessage = result.error || "حدث خطأ غير معروف";

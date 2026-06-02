@@ -30,3 +30,8 @@ externalPort = 8081
 [[ports]]
 localPort = 21587
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+NEXTAUTH_SECRET = "7af5cc6776cdc37064e0c95e664006190012c422ab34f3cc1064b0b703432cc4"
