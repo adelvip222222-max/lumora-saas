@@ -1,0 +1,25 @@
+kind = "mobile"
+previewPath = "/lumora-mobile/"
+title = "SPIDERdev Mobile"
+version = "1.0.0"
+id = "artifacts/lumora-mobile"
+router = "path"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+name = "expo"
+paths = ["/lumora-mobile/"]
+localPort = 8082
+
+[services.development]
+run = "pnpm --filter @workspace/lumora-mobile run dev"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/lumora-mobile", "run", "build"]
+run = ["pnpm", "--filter", "@workspace/lumora-mobile", "run", "serve"]
+
+[services.env]
+PORT = "8082"
