@@ -5,7 +5,17 @@ import jwt from "jsonwebtoken";
 import { connectToDatabase } from "../lib/db.js";
 
 const router = Router();
-const JWT_SECRET = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "dev-secret-key-change-in-production";
+let JWT_SECRET = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  if (process.env.NODE_ENV === "production") {
+    console.error("[auth] FATAL: JWT secret not configured. Set NEXTAUTH_SECRET or JWT_SECRET env var.");
+    process.exit(1);
+  }
+  // Development: generate a per-process random secret (tokens won't survive restarts, which is fine for dev)
+  const { randomBytes } = await import("crypto");
+  JWT_SECRET = randomBytes(32).toString("hex");
+  console.warn("[auth] WARNING: JWT secret not configured — using ephemeral dev secret. Set NEXTAUTH_SECRET for persistence.");
+}
 const JWT_EXPIRES = "7d";
 
 // ─── User Model (minimal inline) ─────────────────────────────────────────────

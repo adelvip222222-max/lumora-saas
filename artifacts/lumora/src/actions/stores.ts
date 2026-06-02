@@ -147,9 +147,9 @@ export async function updateStoreAction(rawData: unknown): Promise<ApiResponse> 
   const { storeId, settings: settingsPatch, seo: seoPatch, ...rest } = parsed.data;
 
   try {
-    // We need the store slug to call the API — fetch store by ID first
-    // Since we have storeId but need slug, use a simple lookup
-    const storeRes = await fetch(`/api/stores`, { headers: { Authorization: `Bearer ${typeof window !== "undefined" ? localStorage.getItem("auth_token") || "" : ""}` } });
+    // Resolve storeId → slug via the /me endpoint
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") || "" : "";
+    const storeRes = await fetch(`/api/stores/me`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     const storesData = await storeRes.json();
     const store = (storesData.data || []).find((s: any) => s._id === storeId || s._id?.toString() === storeId);
     const slug = store?.slug || storeId;

@@ -1,15 +1,17 @@
-// Browser stub for next-auth/react — replaces Next.js session with JWT from localStorage
-import { useState, useEffect, createContext, useContext, createElement } from "react";
+// Browser stub for next-auth/react — backed by /api/auth/login HTTP endpoint
+import { useState, useEffect, createContext, createElement } from "react";
+
+const AUTH_KEY = "auth_token";
 
 function getTokenPayload() {
   try {
-    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem(AUTH_KEY) : null;
     if (!token) return null;
     const parts = token.split(".");
     if (parts.length !== 3) return null;
     const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
     if (payload.exp && payload.exp * 1000 < Date.now()) {
-      localStorage.removeItem("auth_token");
+      localStorage.removeItem(AUTH_KEY);
       return null;
     }
     return payload;
@@ -32,6 +34,12 @@ function buildSession(payload) {
     },
     expires: payload.exp ? new Date(payload.exp * 1000).toISOString() : "",
   };
+}
+
+function notify() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("auth-token-changed"));
+  }
 }
 
 export function useSession() {
@@ -69,21 +77,59 @@ export function useSession() {
   };
 }
 
-export function signOut({ redirectTo = "/" } = {}) {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("auth_token");
-    window.dispatchEvent(new Event("auth-token-changed"));
-    window.location.href = redirectTo;
-  }
-  return Promise.resolve({ url: redirectTo });
-}
+/**
+ * signIn("credentials", { email, password, redirect }) — calls /api/auth/login,
+ * stores the JWT in localStorage, and emits "auth-token-changed" so useSession refreshes.
+ * Returns { ok: true, error: null } on success or { ok: false, error: string } on failure.
+ */
+export async function signIn(provider, options = {}) {
+  if (provider === "credentials") {
+    const { email, password, redirect = false, callbackUrl = "/dashboard" } = options;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json();
 
-export function signIn(provider, options = {}) {
+      if (!res.ok || !json.success) {
+        const code = json.error || "CredentialsSignin";
+        return { ok: false, error: code, status: res.status, url: null };
+      }
+
+      // Store token
+      if (json.token && typeof window !== "undefined") {
+        localStorage.setItem(AUTH_KEY, json.token);
+        notify();
+      }
+
+      if (redirect) {
+        window.location.href = callbackUrl;
+        return { ok: true, error: null, status: 200, url: callbackUrl };
+      }
+
+      return { ok: true, error: null, status: 200, url: callbackUrl };
+    } catch (err) {
+      return { ok: false, error: "NetworkError", status: 0, url: null };
+    }
+  }
+
+  // Fallback for other providers (not used)
   const callbackUrl = options.callbackUrl || "/dashboard";
   if (typeof window !== "undefined") {
     window.location.href = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   }
-  return Promise.resolve({ url: callbackUrl, ok: true, error: null });
+  return { ok: false, error: "unsupported_provider", status: 0, url: null };
+}
+
+export function signOut({ redirectTo = "/" } = {}) {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(AUTH_KEY);
+    notify();
+    window.location.href = redirectTo;
+  }
+  return Promise.resolve({ url: redirectTo });
 }
 
 const SessionContext = createContext(null);
@@ -101,5 +147,7 @@ export function getCsrfToken() {
 }
 
 export function getProviders() {
-  return Promise.resolve({ credentials: { id: "credentials", name: "Credentials", type: "credentials" } });
+  return Promise.resolve({
+    credentials: { id: "credentials", name: "Credentials", type: "credentials" },
+  });
 }
