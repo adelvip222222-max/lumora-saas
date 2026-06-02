@@ -1,0 +1,31 @@
+kind = "video"
+previewPath = "/spiderdev-launch-video/"
+title = "SPIDERdev Mobile Launch Video"
+version = "1.0.0"
+id = "artifacts/spiderdev-launch-video"
+router = "path"
+
+[[integratedSkills]]
+name = "video-js"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/spiderdev-launch-video/" ]
+localPort = 19720
+
+[services.development]
+run = "pnpm --filter @workspace/spiderdev-launch-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/spiderdev-launch-video", "run", "build" ]
+publicDir = "artifacts/spiderdev-launch-video/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19720"
+BASE_PATH = "/spiderdev-launch-video/"
