@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "@/lib/router-compat";
 import { Loader2 } from "lucide-react";
-import DashboardPageContent from "@/app/dashboard/DashboardPageContent";
+import DashboardPageContent from "@/pages/DashboardPageContent";
 
 export default function DashboardRootPage() {
   const { data: session, status } = useSession();

@@ -7,9 +7,11 @@ export default function HomePageWrapper() {
   const [plans, setPlans] = useState([]);
 
   useEffect(() => {
-    getPublicPlansAction().then((result) => {
-      if (result.success && result.data) setPlans(result.data);
-    }).catch(() => {});
+    getPublicPlansAction()
+      .then((result) => {
+        if (result?.success && result?.data) setPlans(result.data);
+      })
+      .catch(() => {});
   }, []);
 
   return <HomeLanding plans={plans} />;

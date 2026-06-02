@@ -28,6 +28,8 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useTranslation } from "@/hooks/use-translation";
 import { updateProfileAction, changePasswordAction } from "@/actions/auth";
 import { cn } from "@/lib/utils";
+import { ThemePicker } from "@/components/storefront/ThemePicker";
+import type { StoreThemeId } from "@/components/storefront/StoreHomeFront";
 import { siteConfig } from "@/config/site";
 import {
   StoreSettingsPanel,
@@ -663,7 +665,15 @@ export function SettingsTabs({ store, storeSlug }: SettingsTabsProps) {
       <StoreSettingsPanel store={store} storeSlug={storeSlug} section="seo" />
     ) : null,
     appearance: (
-      <div className="space-y-6">
+      <div className="space-y-8">
+        {store && storeSlug && (
+          <div className="rounded-2xl border bg-white p-6">
+            <ThemePicker
+              currentTheme={(store?.settings?.storeTemplate as StoreThemeId) ?? "modern"}
+              storeSlug={storeSlug}
+            />
+          </div>
+        )}
         {store && storeSlug && (
           <StoreSettingsPanel store={store} storeSlug={storeSlug} section="appearance" />
         )}
