@@ -1,3 +1,2 @@
-- [Vite Node.js stub strategy](vite-node-stubs.md) — mongoose/stripe/nodemailer/bcryptjs/cloudinary/jsonwebtoken/dotenv all need browser stubs + vite-plugin-node-polyfills for Buffer/global.
-- [Storefront theme system](storefront-themes.md) — 4 themes (modern/elegant/bold/classic) in src/components/storefront/themes/, ThemePicker in settings, localStorage per storeSlug.
-- [Migration page wrappers](migration-wrappers.md) — all Next.js server pages need client wrapper in src/pages/ that guards auth with useSession + calls server actions directly (mongoose stub handles browser-safety).
+- [Next-auth stub pattern](next-auth-stub.md) — replace next-auth/react with JWT localStorage stub to avoid CLIENT_FETCH_ERROR in browser
+- [Express void return pattern](express-void-return.md) — use "return void res.json()" in Express handlers to satisfy TypeScript (avoids TS7030/TS2322)

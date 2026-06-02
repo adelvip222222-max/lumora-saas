@@ -124,19 +124,28 @@ const mongoose = {
       constructor(id) { this._id = String(id || ''); }
       toString() { return this._id; }
       toHexString() { return this._id; }
-      equals(other) { return false; }
-      static isValid() { return false; }
+      equals(other) { return String(other) === this._id; }
+      static isValid(id) {
+        if (!id) return false;
+        return /^[0-9a-fA-F]{24}$/.test(String(id));
+      }
     },
     Decimal128: Number,
     Map,
     Mixed: Object,
   },
-  isValidObjectId: () => false,
+  isValidObjectId: (id) => {
+    if (!id) return false;
+    return /^[0-9a-fA-F]{24}$/.test(String(id));
+  },
   set: noop,
 };
 
-// ObjectId static
-mongoose.Types.ObjectId.isValid = () => false;
+// ObjectId static (also set on the class for compatibility)
+mongoose.Types.ObjectId.isValid = (id) => {
+  if (!id) return false;
+  return /^[0-9a-fA-F]{24}$/.test(String(id));
+};
 
 export default mongoose;
 export { Schema };

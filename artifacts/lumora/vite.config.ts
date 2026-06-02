@@ -36,6 +36,7 @@ export default defineConfig({
       NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? "",
     }),
     "process.browser": true,
+    "__API_URL__": JSON.stringify(""),
   },
   plugins: [
     nodePolyfills({ globals: { Buffer: true, global: true, process: true } }),
@@ -68,6 +69,9 @@ export default defineConfig({
       "cloudinary": path.resolve(import.meta.dirname, "src/lib/stubs/cloudinary-stub.js"),
       "jsonwebtoken": path.resolve(import.meta.dirname, "src/lib/stubs/jsonwebtoken-stub.js"),
       "dotenv": path.resolve(import.meta.dirname, "src/lib/stubs/dotenv-stub.js"),
+      "next-auth/react": path.resolve(import.meta.dirname, "src/lib/stubs/next-auth-react-stub.js"),
+      "next-auth/providers/credentials": path.resolve(import.meta.dirname, "src/lib/stubs/next-auth-stub.js"),
+      "next-auth": path.resolve(import.meta.dirname, "src/lib/stubs/next-auth-stub.js"),
     },
     dedupe: ["react", "react-dom"],
   },
@@ -83,6 +87,13 @@ export default defineConfig({
     allowedHosts: true,
     fs: {
       strict: true,
+    },
+    proxy: {
+      "/api": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
   preview: {

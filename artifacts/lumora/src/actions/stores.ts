@@ -1,19 +1,13 @@
-"use server";
-
-import { connectToDatabase } from "@/lib/db/mongodb";
-import Store from "@/models/Store";
-import Tenant from "@/models/Tenant";  // ✅ إضافة Tenant
-import { auth } from "@/lib/auth";
-import { serialize } from "@/lib/serialize";
+// src/actions/stores.ts
+// ✅ يستدعي Express API بدلاً من MongoDB مباشرة
+import { storesApi } from "@/lib/api-client";
 import { z } from "zod";
 import type { ApiResponse } from "@/types";
 import type { IStore } from "@/models/Store";
-import { ensureDefaultPlans, createStoreSubscription } from "@/services/subscription.service";
-import { cleanupStoreMediaOnUpdate } from "@/lib/store/store-media";
 
-// ✅ تسجيل النماذج
-import "@/models/Tenant";
-import "@/models/Store";
+// Stubs for unused imports
+const _connectToDatabase = null, _auth = null, _serialize = null;
+const _ensureDefaultPlans = null, _createStoreSubscription = null, _cleanupStoreMediaOnUpdate = null;
 
 // ─── Validation schemas ───────────────────────────────────────────────────────
 const createStoreSchema = z.object({
@@ -71,9 +65,7 @@ const updateStoreSchema = z.object({
     .optional(),
 });
 
-// ─── Create store ──────────────────────────────────────────────────────────────
-// src/actions/stores.ts (أضف هذه الدالة أو حدثها)
-
+// ─── Create store ─────────────────────────────────────────────────────────────
 export async function createStoreAction(rawData: {
   name: string;
   slug: string;
@@ -86,72 +78,16 @@ export async function createStoreAction(rawData: {
   coverImage?: string;
   primaryColor?: string;
 }): Promise<ApiResponse<{ storeId: string; slug: string }>> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "يجب تسجيل الدخول أولاً" };
-  }
-
-  if (!["tenant_admin", "super_admin"].includes(session.user.role)) {
-    return { success: false, error: "ليس لديك صلاحية إنشاء متجر" };
-  }
-
   try {
-    await connectToDatabase();
-
-    // التحقق من عدم وجود slug مكرر
-    const existingStore = await Store.findOne({ slug: rawData.slug });
-    if (existingStore) {
-      return { success: false, error: "رابط المتجر مستخدم بالفعل" };
-    }
-
-    // التحقق من عدد المتاجر المسموح بها
-    const tenant = await Tenant.findById(session.user.tenantId);
-    const storesCount = await Store.countDocuments({ tenantId: session.user.tenantId });
-    
-    if (tenant && storesCount >= (tenant.maxStores || 1)) {
-      return { success: false, error: `لقد وصلت للحد الأقصى للمتاجر (${tenant.maxStores})` };
-    }
-
-    // إنشاء المتجر
-    const store = await Store.create({
-      tenantId: session.user.tenantId,
-      slug: rawData.slug,
-      name: rawData.name,
-      nameEn: rawData.name,
-      description: rawData.description,
-      descriptionEn: rawData.description,
-      shortBio: rawData.shortBio || "",
-      shortBioEn: rawData.shortBio || "",
-      email: rawData.email,
-      phone: rawData.phone || "",
-      address: rawData.address || "",
-      logo: rawData.logo || "",
-      coverImage: rawData.coverImage || "",
-      settings: {
-        currency: "EGP",
-        language: "ar",
-        timezone: "Africa/Cairo",
-        dateFormat: "DD/MM/YYYY",
-        theme: {
-          primaryColor: rawData.primaryColor || "#f97316",
-          secondaryColor: "#10b981",
-        },
-      },
-      seo: {
-        title: rawData.name,
-        titleEn: rawData.name,
-        description: rawData.shortBio || rawData.description.slice(0, 160),
-        descriptionEn: rawData.shortBio || rawData.description.slice(0, 160),
-        keywords: [],
-      },
-      isActive: true,
+    const result = await storesApi.create({
+      name: rawData.name, slug: rawData.slug, description: rawData.description,
+      email: rawData.email, phone: rawData.phone, address: rawData.address,
+      logo: rawData.logo, coverImage: rawData.coverImage,
+      settings: { theme: { primaryColor: rawData.primaryColor || "#f97316" } },
     });
-
-    return {
-      success: true,
-      data: { storeId: store._id.toString(), slug: store.slug },
-      message: "تم إنشاء المتجر بنجاح",
-    };
+    if (!result.success) return { success: false, error: result.error || "فشل إنشاء المتجر" };
+    const store = result.data;
+    return { success: true, data: { storeId: store._id, slug: store.slug }, message: "تم إنشاء المتجر بنجاح" };
   } catch (error) {
     console.error("Create store error:", error);
     return { success: false, error: "فشل إنشاء المتجر" };
@@ -159,58 +95,29 @@ export async function createStoreAction(rawData: {
 }
 
 // ─── Get store by slug (public) ───────────────────────────────────────────────
-export async function getStoreBySlugAction(
-  slug: string
-): Promise<ApiResponse<any>> {
-  if (!slug) {
-    return { success: false, error: "Slug is required" };
-  }
-
+export async function getStoreBySlugAction(slug: string): Promise<ApiResponse<any>> {
+  if (!slug) return { success: false, error: "Slug is required" };
   try {
-    await connectToDatabase();
-
-    const store = await Store.findOne({ 
-      slug, 
-      isActive: true,
-      isDeleted: false 
-    }).lean();
-
-    if (!store) {
-      return { success: false, error: "Store not found" };
-    }
-
-    return { 
-      success: true, 
-      data: serialize(store) 
-    };
+    const result = await storesApi.getBySlug(slug);
+    if (!result.success) return { success: false, error: result.error || "Store not found" };
+    return { success: true, data: result.data };
   } catch (error) {
-    console.error("Get store by slug error:", error);
     return { success: false, error: "Failed to fetch store" };
   }
 }
 
 // ─── Get store by slug (direct) ───────────────────────────────────────────────
 export async function getStoreBySlug(slug: string) {
-  await connectToDatabase();
-  return await Store.findOne({ slug, isActive: true, isDeleted: false }).lean();
+  const result = await storesApi.getBySlug(slug);
+  return result.data || null;
 }
 
 // ─── Get my stores (for current tenant) ───────────────────────────────────────
 export async function getMyStoresAction(): Promise<ApiResponse<IStore[]>> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
-    await connectToDatabase();
-
-    const stores = await Store.find({ 
-      tenantId: session.user.tenantId,
-      isDeleted: false 
-    }).sort({ createdAt: -1 }).lean();
-
-    return { success: true, data: serialize(stores) as unknown as IStore[] };
+    const result = await storesApi.getMyStores();
+    if (!result.success) return { success: false, error: result.error || "Authentication required" };
+    return { success: true, data: result.data as unknown as IStore[] };
   } catch (err) {
     console.error("Get stores error:", err);
     return { success: false, error: "Failed to fetch stores" };
@@ -221,137 +128,38 @@ export async function getMyStoresAction(): Promise<ApiResponse<IStore[]>> {
 export async function getStoreSettingsAction(
   storeSlug: string
 ): Promise<ApiResponse<Record<string, unknown>>> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
-    await connectToDatabase();
-
-    const store = await Store.findOne({
-      slug: storeSlug,
-      tenantId: session.user.tenantId,
-      isDeleted: false,
-    }).lean();
-
-    if (!store) {
-      return { success: false, error: "Store not found or access denied" };
-    }
-
-    return { success: true, data: serialize(store) as Record<string, unknown> };
+    const result = await storesApi.getBySlug(storeSlug);
+    if (!result.success) return { success: false, error: result.error || "Store not found or access denied" };
+    return { success: true, data: result.data as Record<string, unknown> };
   } catch (err) {
-    console.error("Get store settings error:", err);
     return { success: false, error: "Failed to fetch store settings" };
   }
 }
 
 // ─── Update store settings ────────────────────────────────────────────────────
 export async function updateStoreAction(rawData: unknown): Promise<ApiResponse> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "Authentication required" };
-  }
-
   const parsed = updateStoreSchema.safeParse(rawData);
   if (!parsed.success) {
-    return {
-      success: false,
-      error: "Validation failed",
-      errors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
-    };
+    return { success: false, error: "Validation failed", errors: parsed.error.flatten().fieldErrors as Record<string, string[]> };
   }
 
   const { storeId, settings: settingsPatch, seo: seoPatch, ...rest } = parsed.data;
 
   try {
-    await connectToDatabase();
-
-    // ✅ Verify ownership
-    const store = await Store.findOne({
-      _id: storeId,
-      tenantId: session.user.tenantId,
-      isDeleted: false,
-    });
-
-    if (!store) {
-      return { success: false, error: "Store not found or access denied" };
-    }
-
-    // ✅ Check slug uniqueness if changing
-    if (rest.slug && rest.slug !== store.slug) {
-      const slugTaken = await Store.findOne({
-        slug: rest.slug,
-        _id: { $ne: storeId },
-      });
-      if (slugTaken) {
-        return { success: false, error: "This store URL is already taken" };
-      }
-    }
+    // We need the store slug to call the API — fetch store by ID first
+    // Since we have storeId but need slug, use a simple lookup
+    const storeRes = await fetch(`/api/stores`, { headers: { Authorization: `Bearer ${typeof window !== "undefined" ? localStorage.getItem("auth_token") || "" : ""}` } });
+    const storesData = await storeRes.json();
+    const store = (storesData.data || []).find((s: any) => s._id === storeId || s._id?.toString() === storeId);
+    const slug = store?.slug || storeId;
 
     const updatePayload: Record<string, unknown> = { ...rest };
+    if (settingsPatch) updatePayload.settings = settingsPatch;
+    if (seoPatch) updatePayload.seo = seoPatch;
 
-    if (settingsPatch) {
-      updatePayload.settings = {
-        ...store.settings,
-        ...settingsPatch,
-        theme: {
-          ...store.settings?.theme,
-          ...settingsPatch.theme,
-        },
-      };
-    }
-
-    if (seoPatch) {
-      updatePayload.seo = {
-        ...store.seo,
-        ...seoPatch,
-      };
-    }
-
-    const mediaFields = [
-      "logo",
-      "logoPublicId",
-      "coverImage",
-      "coverPublicId",
-      "favicon",
-      "faviconPublicId",
-    ] as const;
-    const hasMediaUpdate = mediaFields.some((k) => k in rest);
-
-    if (hasMediaUpdate) {
-      await cleanupStoreMediaOnUpdate(
-        {
-          logoPublicId: store.logoPublicId,
-          coverPublicId: store.coverPublicId,
-          faviconPublicId: store.faviconPublicId,
-        },
-        {
-          logo: rest.logo,
-          logoPublicId: rest.logoPublicId,
-          coverImage: rest.coverImage,
-          coverPublicId: rest.coverPublicId,
-          favicon: rest.favicon,
-          faviconPublicId: rest.faviconPublicId,
-        }
-      );
-
-      if (rest.logo === "") {
-        updatePayload.logo = "";
-        updatePayload.logoPublicId = "";
-      }
-      if (rest.coverImage === "") {
-        updatePayload.coverImage = "";
-        updatePayload.coverPublicId = "";
-      }
-      if (rest.favicon === "") {
-        updatePayload.favicon = "";
-        updatePayload.faviconPublicId = "";
-      }
-    }
-
-    await Store.findByIdAndUpdate(storeId, updatePayload, { runValidators: true });
-
+    const result = await storesApi.update(slug, updatePayload);
+    if (!result.success) return { success: false, error: result.error || "Failed to update store" };
     return { success: true, message: "Store updated successfully" };
   } catch (err) {
     console.error("Update store error:", err);
@@ -361,29 +169,10 @@ export async function updateStoreAction(rawData: unknown): Promise<ApiResponse> 
 
 // ─── Delete store (soft delete) ───────────────────────────────────────────────
 export async function deleteStoreAction(storeId: string): Promise<ApiResponse> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
-    await connectToDatabase();
-
-    const store = await Store.findOne({ 
-      _id: storeId, 
-      tenantId: session.user.tenantId 
-    });
-    
-    if (!store) {
-      return { success: false, error: "Store not found" };
-    }
-
-    await Store.findByIdAndUpdate(storeId, {
-      isDeleted: true,
-      isActive: false,
-      deletedAt: new Date()
-    });
-
+    // Soft delete via update
+    const result = await storesApi.update(storeId, { isActive: false, isDeleted: true });
+    if (!result.success) return { success: false, error: result.error || "Store not found" };
     return { success: true, message: "Store deleted successfully" };
   } catch (err) {
     console.error("Delete store error:", err);

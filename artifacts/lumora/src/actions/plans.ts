@@ -1,9 +1,5 @@
-"use server";
-
-import { connectToDatabase } from "@/lib/db/mongodb";
-import Plan from "@/models/Plan";
-import { ensureDefaultPlans } from "@/services/subscription.service";
-import { serialize } from "@/lib/serialize";
+// ✅ يستدعي Express API بدلاً من MongoDB مباشرة في المتصفح
+import { plansApi } from "@/lib/api-client";
 import type { ApiResponse } from "@/types";
 
 export interface PublicPlan {
@@ -34,14 +30,9 @@ export interface PublicPlan {
 /** خطط المنصة للصفحة الرئيسية — بدون تسجيل دخول */
 export async function getPublicPlansAction(): Promise<ApiResponse<PublicPlan[]>> {
   try {
-    await connectToDatabase();
-    await ensureDefaultPlans();
-
-    const plans = await Plan.find({ isActive: true })
-      .sort({ sortOrder: 1, price: 1 })
-      .lean();
-
-    return { success: true, data: serialize(plans) as unknown as PublicPlan[] };
+    const result = await plansApi.getPublic();
+    if (!result.success) return { success: false, error: result.error || "تعذر تحميل خطط الأسعار" };
+    return { success: true, data: result.data as PublicPlan[] };
   } catch (error) {
     console.error("getPublicPlansAction:", error);
     return { success: false, error: "تعذر تحميل خطط الأسعار" };
