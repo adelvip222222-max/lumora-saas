@@ -98,3 +98,17 @@ export const analyticsApi = {
   getDashboardStats: (storeSlug: string) =>
     request(`/analytics/dashboard?storeSlug=${storeSlug}`),
 };
+
+export const notificationsApi = {
+  registerToken: (token: string, storeSlug: string) =>
+    request("/notifications/push-token", {
+      method: "POST",
+      body: JSON.stringify({ token, storeSlug }),
+    }),
+
+  unregisterToken: (storeSlug: string) =>
+    request("/notifications/push-token", {
+      method: "DELETE",
+      body: JSON.stringify({ storeSlug }),
+    }),
+};

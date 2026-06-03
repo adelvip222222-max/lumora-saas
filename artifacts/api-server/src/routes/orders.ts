@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose, { Schema, type Model } from "mongoose";
 import { connectToDatabase } from "../lib/db.js";
 import { requireAuth } from "./auth.js";
+import { notifyNewOrder } from "./notifications.js";
 
 const router = Router();
 
@@ -28,6 +29,75 @@ const Store: Model<any> = mongoose.models.Store ?? mongoose.model("Store", Store
 function isValidId(id: string) {
   return mongoose.Types.ObjectId.isValid(id);
 }
+
+// POST /api/orders/:storeSlug — create a new order (storefront webhook) and notify store owner
+// Protected by X-Webhook-Secret header. WEBHOOK_SECRET env var must be set; requests with a
+// missing or wrong secret are rejected with 401 (fail-closed when the env var is not configured).
+router.post("/:storeSlug", async (req: any, res) => {
+  try {
+    const webhookSecret = process.env["WEBHOOK_SECRET"];
+    if (!webhookSecret) {
+      return void res.status(503).json({ success: false, error: "Webhook endpoint not configured" });
+    }
+    const provided = req.headers["x-webhook-secret"];
+    if (!provided || provided !== webhookSecret) {
+      return void res.status(401).json({ success: false, error: "Unauthorized" });
+    }
+
+    const { storeSlug } = req.params;
+    const body = req.body;
+
+    if (!body || !body.items || !Array.isArray(body.items) || body.items.length === 0) {
+      return void res.status(400).json({ success: false, error: "items are required" });
+    }
+
+    await connectToDatabase();
+
+    const store = await Store.findOne({ slug: storeSlug }).lean() as any;
+    if (!store) return void res.status(404).json({ success: false, error: "Store not found" });
+
+    // Generate a globally unique order number using timestamp + random suffix to avoid
+    // cross-store collisions (orderNumber has a global unique index on the schema).
+    const orderNumber = `${storeSlug.toUpperCase().slice(0, 4)}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+    const subtotal = body.items.reduce((sum: number, item: any) => sum + (item.subtotal ?? item.price * item.quantity), 0);
+    const shippingCost = body.shippingCost ?? 0;
+    const total = body.total ?? subtotal + shippingCost;
+
+    const order = await Order.create({
+      tenantId: store.tenantId,
+      storeId: store._id,
+      storeSlug,
+      orderNumber,
+      customerName: body.customerName || body.shippingAddress?.fullName || "Customer",
+      customerEmail: body.customerEmail,
+      customerPhone: body.customerPhone,
+      items: body.items,
+      shippingAddress: body.shippingAddress,
+      subtotal,
+      shippingCost,
+      total,
+      status: "pending",
+      paymentStatus: body.paymentStatus ?? "pending",
+      paymentMethod: body.paymentMethod ?? "cod",
+      notes: body.notes,
+    });
+
+    await notifyNewOrder(
+      storeSlug,
+      orderNumber,
+      total,
+      order.customerName || order.shippingAddress?.fullName || "Customer"
+    );
+
+    res.status(201).json({ success: true, data: order });
+  } catch (err: any) {
+    if (err.code === 11000) {
+      return void res.status(409).json({ success: false, error: "Order number collision — please retry" });
+    }
+    res.status(500).json({ success: false, error: "Failed to create order" });
+  }
+});
 
 // GET /api/orders/:storeSlug — list store orders (requires auth)
 router.get("/:storeSlug", requireAuth, async (req: any, res) => {
