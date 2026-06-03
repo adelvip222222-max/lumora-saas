@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/spiderdev-pitch-deck/"
+title = "SPIDERdev Pitch Deck"
+version = "1.0.0"
+id = "artifacts/spiderdev-pitch-deck"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/spiderdev-pitch-deck/" ]
+localPort = 21402
+
+[services.development]
+run = "pnpm --filter @workspace/spiderdev-pitch-deck run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/spiderdev-pitch-deck", "run", "build" ]
+publicDir = "artifacts/spiderdev-pitch-deck/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21402"
+BASE_PATH = "/spiderdev-pitch-deck/"
